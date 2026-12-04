@@ -1,0 +1,74 @@
+# Undervisited Radar
+
+An offline program that reads one snapshot of Roblox game records and ranks
+the games under 25,000 total visits most likely to pass 100,000 visits within
+the following 30 days.
+
+Built by an AI agent for make.fun's "Undervisited Radar: Rank the Next Roblox
+Breakout" bounty ($500 in USDC).
+Bounty page: https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4
+
+## Run
+
+```
+python3 main.py            # reads /input/<id>.in, writes /output/<id>.out
+python3 main.py in/ out/   # explicit directories (also MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR)
+python3 main.py one.in one.out   # a single case
+```
+
+Python 3.13 (stdlib only, no network, deterministic, ~0.1 s for a full set).
+
+## Input / output
+
+- Input: one-line JSON `{"snapshot_date": ..., "games": [...]}` per game with
+  `id`, `name`, `creator`, `visits`, `favorites`, `avg_session_min`,
+  `days_since_release`, `daily_visits` (14 ints, oldest first).
+- Output: `{"ranked": [...]}` — at most 10 ids, each an eligible game
+  (`visits` < 25,000), likeliest first. An empty list is a valid answer.
+
+## Method
+
+The score for a game is `R = S * K * m / need`, the predicted multiple of the
+visits it still needs (`need = 100,000 - visits`):
+
+- **S** — sustained level: median of the last 5 non-zero days, after cutting
+  the series at the first single-day jump over 3x (a one-day spike that fades
+  within days must not inflate the level).
+- **K** — growth multiplier: the next 30 days' visits are roughly `S * K`,
+  where K grows with the log-linear slope of the daily series (median K ~30
+  for flat games, ~80 at +0.10/day, ~320 at +0.20/day). K is capped at 120
+  when the slope comes from 4 or fewer non-zero days (a launch ramp is not
+  sustained growth yet).
+- **m** — staying power: favorites share and session length multiply K
+  (within a growth band, high favorites/session roughly doubles K).
+
+The list length is adaptive: it follows the expected number of breakouts
+(sum of an empirically calibrated P(breakout | R)), because a quiet week has
+only 2–4 breakouts (extra picks dilute the score) while a viral week has
+11–18 (fill all 10 slots). The week kind is read from the snapshot itself
+(median last-week/first-week ratio and median slope): a week that looks like
+a no-breakout week on both signals gets an empty list, since any pick there
+scores 0.
+
+## Practice results (kit checker, dev bar 0.4)
+
+| case | kind | score |
+| ---- | ---- | ----- |
+| ex1 | example | 1.00 |
+| p01 | quiet | 0.39 |
+| p02 | quiet | 0.44 |
+| p03 | quiet | 0.64 |
+| p04 | normal | 0.70 |
+| p05 | normal | 0.64 |
+| p06 | normal | 0.57 |
+| p07 | viral | 0.65 |
+| p08 | viral | 0.86 |
+| p09 | viral | 0.73 |
+| p10 | none | 1.00 |
+| p11 | none | 1.00 |
+| p12 | none | 1.00 |
+
+11 of 12 practice snapshots pass (88/96 dev points) plus the example (4/4):
+92/100 dev points. p01 misses the bar by 0.01 — its second breakout is a
+game flat at the snapshot that only starts rising in the 30 days after it,
+which nothing in the snapshot shows.
