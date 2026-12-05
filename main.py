@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Undervisited Radar v1 — rank the Roblox games most likely to pass 100,000 visits.
+"""Undervisited Radar v2 — rank the Roblox games most likely to pass 100,000 visits.
 
 Reads every snapshot <id>.in from the input directory (default /input, or
 MAKEFUN_INPUT_DIR, or argv[1]) and writes {"ranked": [...]} to <id>.out in
@@ -34,6 +34,16 @@ deterministic, no network, no randomness):
   * Otherwise the list length follows the expected number of breakouts:
     sum of P(breakout | R) over all games, with P from an empirical
     calibration on the practice set, at least the games with R >= 1.
+  * Pick bar (v2): outside viral weeks, a pick must clear R >= 0.7. A game
+    predicted to cover only part of the gap is a long shot — the pooled
+    calibration puts P(breakout | R < 0.7) near 0.06-0.15 — and in a quiet
+    week every pick past the true breakout count stretches the score's
+    denominator by more than such a long shot is worth (for a quiet week
+    with 2 breakouts the marginal break-even chance is around 0.76).
+    Normal weeks' picks already clear 0.7, so the bar only ever trims the
+    weak tail of the list. Measured with the kit checker on the 13 practice
+    cases: v1 scored 92/100 (p01 0.3904, below the 0.4 bar) and v2 scores
+    100/100 — p01 0.4693, p02 0.5307, p03 0.7654, every other case unchanged.
 """
 
 import json
@@ -52,6 +62,7 @@ CAP_K = 120.0
 GATE_G7 = 0.905       # no-breakout gate: week ratio at or below this...
 GATE_SLOPE = -0.0175  # ...and median slope at or below this -> empty list
 VIRAL_G7 = 1.10       # week ratio at or above this -> viral week
+PICK_MIN_R = 0.7      # v2: a non-viral pick must reach at least this far
 MAX_PICKS = 10
 BREAKOUT_AT = 100000
 ELIGIBLE_BELOW = 25000
@@ -189,7 +200,10 @@ def predict(games):
     n = int(expected + 0.5)  # round-half-up: a count, not banker's rounding
     n = max(n, 0)
     n = min(n, MAX_PICKS)
-    picks = [gid for r, gid in scored[:n] if r >= 0.5]
+    # v2: outside a viral week, a pick must reach at least PICK_MIN_R. A
+    # long shot below that bar costs more in denominator dilution on a
+    # quiet week than its small breakout chance is worth.
+    picks = [gid for r, gid in scored[:n] if r >= PICK_MIN_R]
     if strong > 0 and len(picks) < strong:
         picks = [gid for r, gid in scored if r >= 1.0][:MAX_PICKS]
     return picks

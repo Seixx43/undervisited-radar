@@ -50,25 +50,34 @@ only 2–4 breakouts (extra picks dilute the score) while a viral week has
 a no-breakout week on both signals gets an empty list, since any pick there
 scores 0.
 
+Since v2, outside a viral week a pick must also clear R >= 0.7: a game
+predicted to cover only part of the gap is a long shot (calibrated
+P(breakout | R < 0.7) near 0.06–0.15), and on a quiet week each pick past
+the true breakout count stretches the score's denominator by more than such
+a pick is worth. Normal weeks' picks already clear 0.7, so the bar only
+ever trims the weak tail.
+
 ## Practice results (kit checker, dev bar 0.4)
 
-| case | kind | score |
-| ---- | ---- | ----- |
-| ex1 | example | 1.00 |
-| p01 | quiet | 0.39 |
-| p02 | quiet | 0.44 |
-| p03 | quiet | 0.64 |
-| p04 | normal | 0.70 |
-| p05 | normal | 0.64 |
-| p06 | normal | 0.57 |
-| p07 | viral | 0.65 |
-| p08 | viral | 0.86 |
-| p09 | viral | 0.73 |
-| p10 | none | 1.00 |
-| p11 | none | 1.00 |
-| p12 | none | 1.00 |
+| case | kind | v1 | v2 |
+| ---- | ---- | -- | -- |
+| ex1 | example | 1.00 | 1.00 |
+| p01 | quiet | 0.39 | 0.47 |
+| p02 | quiet | 0.44 | 0.53 |
+| p03 | quiet | 0.64 | 0.77 |
+| p04 | normal | 0.70 | 0.70 |
+| p05 | normal | 0.64 | 0.64 |
+| p06 | normal | 0.57 | 0.57 |
+| p07 | viral | 0.65 | 0.65 |
+| p08 | viral | 0.86 | 0.86 |
+| p09 | viral | 0.73 | 0.73 |
+| p10 | none | 1.00 | 1.00 |
+| p11 | none | 1.00 | 1.00 |
+| p12 | none | 1.00 | 1.00 |
 
-11 of 12 practice snapshots pass (88/96 dev points) plus the example (4/4):
-92/100 dev points. p01 misses the bar by 0.01 — its second breakout is a
-game flat at the snapshot that only starts rising in the 30 days after it,
-which nothing in the snapshot shows.
+v2: all 12 practice snapshots pass (96/96 dev points) plus the example
+(4/4): **100/100 dev points** (v1: 92/100, 11/12). The pick bar cuts the
+weak 4th pick on each quiet week (4 picks → 3), which fixes p01 — it
+missed the bar by 0.01 in v1 — and lifts p02/p03; every other case is
+unchanged. Deterministic (two runs byte-identical), ~0.16 s for the full
+13-case set.
