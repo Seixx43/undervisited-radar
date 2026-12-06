@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Undervisited Radar v2 — rank the Roblox games most likely to pass 100,000 visits.
+"""Undervisited Radar v3 — rank the Roblox games most likely to pass 100,000 visits.
 
 Reads every snapshot <id>.in from the input directory (default /input, or
 MAKEFUN_INPUT_DIR, or argv[1]) and writes {"ranked": [...]} to <id>.out in
@@ -19,10 +19,19 @@ deterministic, no network, no randomness):
     a piecewise-linear log-K curve fitted to the practice medians.
   * Staying power: favorites share and session length multiply K (fitted
     within growth bins: high fav/session roughly doubles K). The multiplier
-    is capped (2.5x established, 1.5x young games).
+    is capped (2.5x established, 1.5x young games). After the cap, a game
+    whose favorites share is under 0.03 gets the multiplier halved: such
+    games break out only 5 of 597 times pooled (0.8%), and the cap's floor
+    would otherwise leave the worst of them overrated.
   * Short series: a slope from 4 or fewer non-zero days is unreliable
     (launch ramp), so K is capped at 120 there. Games with fewer than 4
-    non-zero days are lottery tickets only (K 20-40).
+    non-zero days are lottery tickets only. A game one day old or younger
+    with a long session (17+ minutes) and a decent favorites share (0.05+)
+    gets K 80: pooled over all practice snapshots, 1-day-old games with
+    long sessions and decent favorites break out 4 of 13 times (31%)
+    against a 2.9% base rate, so the old K 40 under-rated them. 80 is a
+    calibrated ceiling — K 100 was tried and wrongly promoted a newborn
+    past the pick bar on a quiet practice case.
   * Score R = S * K * m / (100,000 - visits): the predicted multiple of the
     visits still needed. Rank by R.
   * Week kind: the median last-week / first-week daily ratio over the
@@ -44,6 +53,10 @@ deterministic, no network, no randomness):
     weak tail of the list. Measured with the kit checker on the 13 practice
     cases: v1 scored 92/100 (p01 0.3904, below the 0.4 bar) and v2 scores
     100/100 — p01 0.4693, p02 0.5307, p03 0.7654, every other case unchanged.
+    v3 also scores 100/100 (13/13 pass): p05 rises 0.6367 -> 0.8319,
+    p08 0.8604 -> 1.0000, p09 0.7313 -> 0.8630 — the newborn boost and the
+    weak-favorites penalty re-rank the true breakouts to the top there —
+    every other case unchanged from v2.
 """
 
 import json
@@ -66,6 +79,11 @@ PICK_MIN_R = 0.7      # v2: a non-viral pick must reach at least this far
 MAX_PICKS = 10
 BREAKOUT_AT = 100000
 ELIGIBLE_BELOW = 25000
+NEWBORN_K = 80.0      # v3: K for a 1-day-old game with sess >= 17, fav >= 0.05
+NEWBORN_FAV = 0.05    # v3: favorites-share floor for the newborn boost
+NEWBORN_SESS = 17.0   # v3: session-length floor for the newborn boost
+WEAK_FAV = 0.03       # v3: favorites share below this halves the multiplier
+WEAK_FAV_HALF = 0.5   # v3: staying-power multiplier cut for weak favorites
 
 
 def median(xs):
@@ -146,6 +164,11 @@ def score_game(g):
     else:
         mult = math.exp(6.0 * (fav - 0.05) + 0.06 * (sess - 13.0))
         mult = max(0.5, min(2.5, mult))
+    # v3: a game almost nobody favorites will not hold an audience, however
+    # the capped multiplier scores it — halve the multiplier once it is
+    # finalized (caps included), for young and established games alike.
+    if fav < WEAK_FAV:
+        mult *= WEAK_FAV_HALF
     if len(nz) >= 4:
         xs = [i for i, _ in nz]
         ys = [math.log(v) for _, v in nz]
@@ -155,8 +178,12 @@ def score_game(g):
             k_hat = min(k_hat, CAP_K)
     else:
         # Too few days of history to judge growth: a lottery ticket only.
-        if age <= 1 and sess >= 17 and fav >= 0.06:
-            k_hat = 40.0
+        # v3: a newborn with a long session and decent favorites is a much
+        # better ticket than the old K 40 credited it — 4 of 13 such games
+        # break out pooled, against a 2.9% base rate. K 80 is the safe
+        # calibrated value; K 100 over-promoted a newborn on a quiet case.
+        if age <= 1 and sess >= NEWBORN_SESS and fav >= NEWBORN_FAV:
+            k_hat = NEWBORN_K
         else:
             k_hat = 20.0
     return sustained * k_hat * mult / need

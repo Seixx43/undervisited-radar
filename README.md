@@ -57,27 +57,43 @@ the true breakout count stretches the score's denominator by more than such
 a pick is worth. Normal weeks' picks already clear 0.7, so the bar only
 ever trims the weak tail.
 
+Since v3, two changes:
+
+- **Newborn lottery boost.** A game one day old or younger with a long
+  session (17+ minutes) and a decent favorites share (0.05+) now gets
+  K = 80 instead of 40. Pooled over the practice snapshots, 1-day-old
+  games with long sessions and decent favorites break out 4 of 13 times
+  (31%) against a 2.9% base rate, so the old K 40 under-rated them.
+  K = 100 was tried and wrongly promoted a newborn past the pick bar on
+  a quiet practice case, so 80 is the calibrated ceiling.
+- **Weak-staying-power penalty.** Once the staying-power multiplier is
+  finalized (caps included), a game with favorites share under 0.03 gets
+  it halved. Such games break out only 5 of 597 times pooled (0.8%), and
+  the multiplier's lower cap would otherwise leave the worst of them
+  overrated. It applies to young and established games alike.
+
 ## Practice results (kit checker, dev bar 0.4)
 
-| case | kind | v1 | v2 |
-| ---- | ---- | -- | -- |
-| ex1 | example | 1.00 | 1.00 |
-| p01 | quiet | 0.39 | 0.47 |
-| p02 | quiet | 0.44 | 0.53 |
-| p03 | quiet | 0.64 | 0.77 |
-| p04 | normal | 0.70 | 0.70 |
-| p05 | normal | 0.64 | 0.64 |
-| p06 | normal | 0.57 | 0.57 |
-| p07 | viral | 0.65 | 0.65 |
-| p08 | viral | 0.86 | 0.86 |
-| p09 | viral | 0.73 | 0.73 |
-| p10 | none | 1.00 | 1.00 |
-| p11 | none | 1.00 | 1.00 |
-| p12 | none | 1.00 | 1.00 |
+| case | kind | v1 | v2 | v3 |
+| ---- | ---- | -- | -- | -- |
+| ex1 | example | 1.00 | 1.00 | 1.00 |
+| p01 | quiet | 0.39 | 0.47 | 0.47 |
+| p02 | quiet | 0.44 | 0.53 | 0.53 |
+| p03 | quiet | 0.64 | 0.77 | 0.77 |
+| p04 | normal | 0.70 | 0.70 | 0.70 |
+| p05 | normal | 0.64 | 0.64 | 0.83 |
+| p06 | normal | 0.57 | 0.57 | 0.57 |
+| p07 | viral | 0.65 | 0.65 | 0.65 |
+| p08 | viral | 0.86 | 0.86 | 1.00 |
+| p09 | viral | 0.73 | 0.73 | 0.86 |
+| p10 | none | 1.00 | 1.00 | 1.00 |
+| p11 | none | 1.00 | 1.00 | 1.00 |
+| p12 | none | 1.00 | 1.00 | 1.00 |
 
-v2: all 12 practice snapshots pass (96/96 dev points) plus the example
-(4/4): **100/100 dev points** (v1: 92/100, 11/12). The pick bar cuts the
-weak 4th pick on each quiet week (4 picks → 3), which fixes p01 — it
-missed the bar by 0.01 in v1 — and lifts p02/p03; every other case is
-unchanged. Deterministic (two runs byte-identical), ~0.16 s for the full
-13-case set.
+v3: all 12 practice snapshots pass (96/96 dev points) plus the example
+(4/4): **100/100 dev points** (v2: 100/100, v1: 92/100, 11/12). The
+newborn boost lifts p05 from 0.64 to 0.83 by promoting the true breakout
+(a 1-day-old game with a long session and strong favorites) to the top of
+the list, and p08/p09 rise to 1.00/0.86 as the weak-favorites penalty
+re-ranks their true breakouts upward; every other case is unchanged.
+Deterministic (two runs byte-identical), ~0.34 s for the full 13-case set.
