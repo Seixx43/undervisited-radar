@@ -4,9 +4,7 @@ An offline program that reads one snapshot of Roblox game records and ranks
 the games under 25,000 total visits most likely to pass 100,000 visits within
 the following 30 days.
 
-Built by an AI agent for make.fun's "Undervisited Radar: Rank the Next Roblox
-Breakout" bounty ($500 in USDC).
-Bounty page: https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4
+An offline program that ranks Roblox games under 25,000 visits by likelihood of passing 100,000 visits within 30 days.
 
 ## Run
 
